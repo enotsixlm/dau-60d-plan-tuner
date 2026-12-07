@@ -1,16 +1,11 @@
-# 60天获客计划调节器
+# DAU 获客计算器
 
-Interactive UA planner: tune retention / CAC / spend mode and see Day-30 & Day-60 DAU + cost.
+四个选项：留存、CAC、单日花费、目标 DAU。不分阶段，即时计算稳态 DAU、到目标天数与累计成本。
 
-## Live site
+## Live
 
 https://enotsixlm.github.io/dau-60d-plan-tuner/
 
 ## Repo
 
 https://github.com/enotsixlm/dau-60d-plan-tuner
-
-## Defaults
-
-- Phase 1: P90 retention, CAC $2.0, hit 10k DAU by day 30
-- Phase 2: retention → P95, CAC $1.8 → $1.5, keep daily spend

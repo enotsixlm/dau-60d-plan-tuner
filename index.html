@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>60天获客计划调节器 · DAU Planner</title>
+<title>DAU 获客计算器</title>
 <style>
   :root {
     --bg: #0f1115;
@@ -15,8 +15,7 @@
     --accent: #4c8bf5;
     --warn: #e6a23c;
     --ok: #3dbf7a;
-    --danger: #e55;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --danger: #f07178;
     --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -27,33 +26,46 @@
     color: var(--text);
     line-height: 1.45;
   }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 64px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
   h1 { font-size: 28px; margin: 0 0 8px; font-weight: 650; }
-  h2 { font-size: 18px; margin: 28px 0 12px; font-weight: 600; }
-  .sub { color: var(--muted); margin: 0 0 20px; max-width: 70ch; }
+  h2 { font-size: 17px; margin: 26px 0 12px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 22px; max-width: 70ch; }
   .pill {
-    display: inline-block;
-    font-size: 12px;
-    padding: 3px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--muted);
-    vertical-align: middle;
-    margin-left: 8px;
+    display: inline-block; font-size: 12px; padding: 3px 8px;
+    border: 1px solid var(--border); border-radius: 999px;
+    color: var(--muted); margin-left: 8px; vertical-align: middle;
   }
   .controls {
-    display: flex; flex-wrap: wrap; gap: 10px;
-    margin: 0 0 14px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
   }
-  select, button {
+  @media (max-width: 820px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+  }
+  .field {
     background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .field label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  select {
+    width: 100%;
+    background: var(--panel2);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 10px 10px;
     font: inherit;
   }
-  select:focus, button:focus { outline: 1px solid var(--accent); }
+  select:focus { outline: 1px solid var(--accent); }
   .callout {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -61,16 +73,18 @@
     border-radius: 10px;
     padding: 12px 14px;
     color: var(--muted);
-    margin: 12px 0 18px;
+    margin: 0 0 16px;
   }
+  .callout.ok { border-left-color: var(--ok); }
+  .callout.warn { border-left-color: var(--warn); }
   .grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin: 12px 0;
   }
-  @media (max-width: 860px) {
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr 1fr; }
   }
   .stat {
     background: var(--panel);
@@ -79,9 +93,13 @@
     padding: 12px 14px;
   }
   .stat .lbl { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-  .stat .val { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .val {
+    font-size: 22px; font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
   .stat.warn .val { color: var(--warn); }
   .stat.ok .val { color: var(--ok); }
+  .stat.danger .val { color: var(--danger); }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -105,79 +123,77 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 14px;
-    margin-top: 8px;
   }
   canvas { width: 100%; height: 260px; display: block; }
-  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .legend {
+    display: flex; gap: 16px; color: var(--muted);
+    font-size: 12px; margin-bottom: 8px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; margin-right: 6px;
+  }
   .foot { color: var(--muted); font-size: 12px; margin-top: 24px; }
-  code { font-family: var(--mono); font-size: 0.92em; }
 </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>60天获客计划调节器 <span class="pill">GitHub Pages</span></h1>
-    <p class="sub">动态调整留存、CAC、目标与花费模式，即时查看 30/60 天 DAU 与成本。模型按日 cohort 叠加：每个安装日用当时的留存曲线，CAC 按阶段插值。</p>
+    <h1>DAU 获客计算器 <span class="pill">留存 · CAC · 日花费 · DAU</span></h1>
+    <p class="sub">不分阶段。选定留存、CAC、单日花费与目标 DAU，即时看稳态规模、多久打到目标、以及累计成本。</p>
 
-    <h2>Phase 1 · 第 1–30 天</h2>
-    <div class="controls" id="p1"></div>
-
-    <h2>Phase 2 · 第 31–60 天</h2>
-    <div class="controls" id="p2"></div>
-
+    <div class="controls" id="controls"></div>
     <div class="callout" id="summary"></div>
-    <div class="grid" id="stats1"></div>
-    <div class="grid" id="stats2"></div>
+    <div class="grid" id="stats"></div>
 
-    <h2>结果表 · 按周</h2>
-    <div id="weekTable"></div>
+    <h2>关键节点（恒定日花费投放）</h2>
+    <div id="nodes"></div>
 
-    <h2>关键节点</h2>
-    <div id="nodeTable"></div>
-
-    <h2>DAU 与累计花费曲线</h2>
+    <h2>DAU 增长曲线</h2>
     <div class="chart">
       <div class="legend">
         <span><span class="dot" style="background:#4c8bf5"></span>DAU</span>
-        <span><span class="dot" style="background:#e6a23c"></span>累计花费 ($)</span>
+        <span><span class="dot" style="background:#e6a23c"></span>目标 DAU</span>
+        <span><span class="dot" style="background:#3dbf7a"></span>稳态 DAU</span>
       </div>
-      <canvas id="chart" width="1060" height="260"></canvas>
+      <canvas id="chart" width="940" height="260"></canvas>
     </div>
 
-    <h2>参数对照</h2>
-    <div id="paramTable"></div>
+    <h2>公式</h2>
+    <div class="callout">
+      稳态 DAU = (单日花费 ÷ CAC) × UDI　　｜　　维持某 DAU 的日花费 = (目标 DAU ÷ UDI) × CAC<br>
+      UDI = 留存曲线 d0–180 积分。恒定日花费下，DAU 从 0 爬升并逼近稳态。
+    </div>
 
-    <p class="foot">留存锚点参考 GameAnalytics NA 分位；P75/P95 为规划插值。UDI = Σ retention(d)（d0–180）。本页为规划工具，非承诺预测。</p>
+    <p class="foot">留存锚点参考 GameAnalytics NA 分位；P75/P95 为规划插值。本页为规划工具，非承诺预测。</p>
   </div>
 
 <script>
 const RET = {
-  p50: { label: "P50", d1: 0.2328, d7: 0.0497, d30: 0.0118 },
-  p75: { label: "P75", d1: 0.3, d7: 0.08, d30: 0.025 },
-  p90: { label: "P90", d1: 0.369, d7: 0.1258, d30: 0.0478 },
-  p95: { label: "P95", d1: 0.42, d7: 0.18, d30: 0.08 },
-  p99: { label: "P99", d1: 0.5089, d7: 0.2478, d30: 0.1326 },
+  p50: { label: "P50 弱", d1: 0.2328, d7: 0.0497, d30: 0.0118 },
+  p75: { label: "P75 改进", d1: 0.3, d7: 0.08, d30: 0.025 },
+  p90: { label: "P90 强", d1: 0.369, d7: 0.1258, d30: 0.0478 },
+  p95: { label: "P95 更好", d1: 0.42, d7: 0.18, d30: 0.08 },
+  p99: { label: "P99 顶尖", d1: 0.5089, d7: 0.2478, d30: 0.1326 },
 };
 
 const state = {
-  ret1: "p90",
-  ret2: "p95",
-  cac1: "2.0",
-  cac2Start: "1.8",
-  cac2End: "1.5",
-  mode: "hit_target",
-  phase2Spend: "keep_spend",
-  targetD30: "10000",
-  fixedSpend: "5000",
+  ret: "p90",
+  cac: "2.0",
+  spend: "5000",
+  dau: "10000",
 };
 
 function money(n, d=0) {
-  return "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  return "$" + Number(n).toLocaleString("en-US", {
+    maximumFractionDigits: d, minimumFractionDigits: d
+  });
 }
 function num(n, d=0) {
-  return Number(n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  return Number(n).toLocaleString("en-US", {
+    maximumFractionDigits: d, minimumFractionDigits: d
+  });
 }
-function pct(n, d=1) { return (n*100).toFixed(d) + "%"; }
+function pct(n, d=1) { return (n * 100).toFixed(d) + "%"; }
 
 function logInterp(d, dA, rA, dB, rB) {
   const t = (Math.log(d) - Math.log(dA)) / (Math.log(dB) - Math.log(dA));
@@ -198,242 +214,182 @@ function udiOf(d1, d7, d30) {
   for (let d = 0; d <= 180; d++) s += retention(d, d1, d7, d30);
   return s;
 }
-function lerp(a,b,t){ return a + (b-a)*t; }
-function curveAt(day, p1, p2) {
-  if (day < 30) return { d1: p1.d1, d7: p1.d7, d30: p1.d30 };
-  const t = (day - 30) / 29;
-  return { d1: lerp(p1.d1,p2.d1,t), d7: lerp(p1.d7,p2.d7,t), d30: lerp(p1.d30,p2.d30,t) };
-}
-function cacAt(day, cac1, cac2Start, cac2End) {
-  if (day < 30) return cac1;
-  return lerp(cac2Start, cac2End, (day - 30) / 29);
-}
-function minRateToHit(target, deadline, d1, d7, d30) {
-  let lo = 1, hi = 200000;
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    let dau = 0;
-    for (let a = 0; a <= deadline; a++) dau += mid * retention(deadline - a, d1, d7, d30);
-    if (dau >= target) hi = mid; else lo = mid;
-  }
-  return hi;
-}
 
-function simulate() {
-  const p1 = RET[state.ret1], p2 = RET[state.ret2];
-  const cac1 = +state.cac1, cac2Start = +state.cac2Start, cac2End = +state.cac2End;
-  const targetD30 = +state.targetD30 || 10000;
-  const fixedDailySpend = +state.fixedSpend || 5000;
-  let phase1InstallsPerDay, phase1SpendPerDay;
-  if (state.mode === "hit_target") {
-    phase1InstallsPerDay = minRateToHit(targetD30, 29, p1.d1, p1.d7, p1.d30);
-    phase1SpendPerDay = phase1InstallsPerDay * cac1;
-  } else {
-    phase1SpendPerDay = fixedDailySpend;
-    phase1InstallsPerDay = fixedDailySpend / cac1;
-  }
-  const cohorts = [], spend = [];
-  for (let day = 0; day < 60; day++) {
-    const c = curveAt(day, p1, p2);
-    const cac = cacAt(day, cac1, cac2Start, cac2End);
-    let installs, daySpend;
-    if (day < 30) {
-      installs = phase1InstallsPerDay; daySpend = phase1SpendPerDay;
-    } else if (state.phase2Spend === "keep_spend") {
-      daySpend = phase1SpendPerDay; installs = daySpend / cac;
-    } else {
-      installs = phase1InstallsPerDay; daySpend = installs * cac;
-    }
-    cohorts.push({ day, installs, ...c });
-    spend.push(daySpend);
-  }
+function simulate(d1, d7, d30, installsPerDay, days) {
   const dau = [];
-  for (let day = 0; day < 60; day++) {
+  for (let day = 0; day < days; day++) {
     let s = 0;
-    for (const co of cohorts) {
-      if (co.day > day) continue;
-      s += co.installs * retention(day - co.day, co.d1, co.d7, co.d30);
-    }
+    for (let a = 0; a <= day; a++) s += installsPerDay * retention(day - a, d1, d7, d30);
     dau.push(s);
   }
-  const cost30 = spend.slice(0,30).reduce((a,b)=>a+b,0);
-  const cost60 = spend.reduce((a,b)=>a+b,0);
-  return { cohorts, spend, dau, cost30, cost60, phase1InstallsPerDay, phase1SpendPerDay, p1, p2, cac1, cac2Start, cac2End, targetD30 };
+  return dau;
 }
 
-function sel(id, key, options) {
-  const s = document.createElement("select");
-  s.id = id;
+function daysToHit(target, d1, d7, d30, installsPerDay, maxDays=365) {
+  for (let day = 0; day < maxDays; day++) {
+    let s = 0;
+    for (let a = 0; a <= day; a++) s += installsPerDay * retention(day - a, d1, d7, d30);
+    if (s >= target) return day;
+  }
+  return null;
+}
+
+function field(key, label, options) {
+  const wrap = document.createElement("div");
+  wrap.className = "field";
+  const lab = document.createElement("label");
+  lab.textContent = label;
+  const sel = document.createElement("select");
   for (const o of options) {
     const opt = document.createElement("option");
-    opt.value = o.value; opt.textContent = o.label;
+    opt.value = o.value;
+    opt.textContent = o.label;
     if (o.value === state[key]) opt.selected = true;
-    s.appendChild(opt);
+    sel.appendChild(opt);
   }
-  s.addEventListener("change", () => { state[key] = s.value; render(); });
-  return s;
+  sel.addEventListener("change", () => { state[key] = sel.value; render(); });
+  wrap.append(lab, sel);
+  return wrap;
 }
 
-function tableHTML(headers, rows, rightFrom=1) {
-  let h = "<table><thead><tr>" + headers.map((x,i)=>`<th class="${i>=rightFrom?"r":""}">${x}</th>`).join("") + "</tr></thead><tbody>";
+function tableHTML(headers, rows) {
+  let h = "<table><thead><tr>" + headers.map((x,i)=>`<th class="${i?"r":""}">${x}</th>`).join("") + "</tr></thead><tbody>";
   for (const r of rows) {
-    h += "<tr>" + r.map((c,i)=>`<td class="${i>=rightFrom?"r":""}">${c}</td>`).join("") + "</tr>";
+    h += "<tr>" + r.map((c,i)=>`<td class="${i?"r":""}">${c}</td>`).join("") + "</tr>";
   }
   return h + "</tbody></table>";
 }
 
-function drawChart(sim) {
+function drawChart(dauSeries, target, steady) {
   const canvas = document.getElementById("chart");
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
-  ctx.clearRect(0,0,W,H);
-  const days = [0,6,13,20,29,36,44,51,59];
-  const dau = days.map(d => sim.dau[d]);
-  const cum = days.map(d => sim.spend.slice(0,d+1).reduce((a,b)=>a+b,0));
-  const pad = { l: 54, r: 54, t: 16, b: 28 };
-  const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
-  const maxDau = Math.max(...dau, 1);
-  const maxCum = Math.max(...cum, 1);
+  ctx.clearRect(0, 0, W, H);
+  const pad = { l: 54, r: 18, t: 16, b: 28 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+  const maxY = Math.max(...dauSeries, target, steady, 1) * 1.08;
+
   ctx.strokeStyle = "#2a3140";
   ctx.lineWidth = 1;
-  for (let i=0;i<=4;i++){
+  for (let i = 0; i <= 4; i++) {
     const y = pad.t + plotH * i / 4;
-    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
   }
-  function xAt(i){ return pad.l + plotW * i / (days.length-1); }
-  function yDau(v){ return pad.t + plotH * (1 - v/maxDau); }
-  function yCum(v){ return pad.t + plotH * (1 - v/maxCum); }
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#4c8bf5";
-  ctx.beginPath();
-  dau.forEach((v,i)=>{ const x=xAt(i), y=yDau(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
-  ctx.stroke();
+
+  function xAt(i) { return pad.l + plotW * i / (dauSeries.length - 1); }
+  function yAt(v) { return pad.t + plotH * (1 - v / maxY); }
+
+  // target
+  ctx.setLineDash([5, 4]);
   ctx.strokeStyle = "#e6a23c";
   ctx.beginPath();
-  cum.forEach((v,i)=>{ const x=xAt(i), y=yCum(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.moveTo(pad.l, yAt(target));
+  ctx.lineTo(W - pad.r, yAt(target));
   ctx.stroke();
+
+  // steady
+  ctx.strokeStyle = "#3dbf7a";
+  ctx.beginPath();
+  ctx.moveTo(pad.l, yAt(steady));
+  ctx.lineTo(W - pad.r, yAt(steady));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // dau
+  ctx.strokeStyle = "#4c8bf5";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  dauSeries.forEach((v, i) => {
+    const x = xAt(i), y = yAt(v);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
   ctx.fillStyle = "#9aa3b2";
   ctx.font = "11px Inter, system-ui, sans-serif";
-  days.forEach((d,i)=>{
-    const label = "D"+(d+1);
-    ctx.fillText(label, xAt(i)-10, H-8);
+  [0, 29, 59, 89, 119, 179].forEach((d) => {
+    if (d >= dauSeries.length) return;
+    ctx.fillText("D" + (d + 1), xAt(d) - 8, H - 8);
   });
-  ctx.fillText(num(Math.round(maxDau)), 4, pad.t+10);
-  ctx.fillText("0", 20, pad.t+plotH);
-  ctx.textAlign = "right";
-  ctx.fillText(money(maxCum), W-4, pad.t+10);
-  ctx.fillText("$0", W-4, pad.t+plotH);
-  ctx.textAlign = "left";
+  ctx.fillText(num(Math.round(maxY)), 4, pad.t + 10);
+  ctx.fillText("0", 20, pad.t + plotH);
 }
 
 function render() {
-  const p1 = document.getElementById("p1");
-  const p2 = document.getElementById("p2");
-  p1.innerHTML = ""; p2.innerHTML = "";
-  p1.append(
-    sel("ret1","ret1", Object.entries(RET).map(([k,v])=>({value:k,label:`留存 ${v.label} (D1 ${pct(v.d1,0)})`}))),
-    sel("cac1","cac1", ["2.5","2.0","1.8","1.5","1.0","0.5"].map(c=>({value:c,label:`CAC $${c}`}))),
-    sel("mode","mode", [
-      {value:"hit_target", label:"模式: 30天打到目标 DAU"},
-      {value:"fixed_spend", label:"模式: 固定日预算"},
-    ]),
+  const box = document.getElementById("controls");
+  box.innerHTML = "";
+  box.append(
+    field("ret", "留存", Object.entries(RET).map(([k,v]) => ({
+      value: k, label: `${v.label} · D1 ${pct(v.d1,0)}`
+    }))),
+    field("cac", "CAC", ["2.5","2.0","1.8","1.5","1.2","1.0","0.75","0.5","0.25"].map(c => ({
+      value: c, label: `$${c}`
+    }))),
+    field("spend", "单日花费", [
+      "1000","2000","3000","4000","5000","6667","8000","10000","15000","20000"
+    ].map(s => ({
+      value: s,
+      label: s === "6667" ? "$6,667（约$20万/30天）" : money(+s)
+    }))),
+    field("dau", "目标 DAU", [
+      "5000","8000","10000","15000","20000","30000","50000"
+    ].map(d => ({ value: d, label: num(+d) }))),
   );
-  if (state.mode === "hit_target") {
-    p1.append(sel("targetD30","targetD30", [
-      {value:"5000",label:"30天目标 5k DAU"},
-      {value:"8000",label:"30天目标 8k DAU"},
-      {value:"10000",label:"30天目标 10k DAU"},
-      {value:"15000",label:"30天目标 15k DAU"},
-      {value:"20000",label:"30天目标 20k DAU"},
-    ]));
+
+  const r = RET[state.ret];
+  const cac = +state.cac;
+  const spend = +state.spend;
+  const target = +state.dau;
+  const udi = udiOf(r.d1, r.d7, r.d30);
+  const installs = spend / cac;
+  const steady = installs * udi;
+  const holdCost = (target / udi) * cac;
+  const hit = daysToHit(target, r.d1, r.d7, r.d30, installs, 365);
+  const canHit = steady + 1e-6 >= target;
+  const costToHit = hit == null ? null : spend * (hit + 1);
+  const series = simulate(r.d1, r.d7, r.d30, installs, 180);
+
+  const summary = document.getElementById("summary");
+  if (!canHit) {
+    summary.className = "callout warn";
+    summary.textContent = `当前单日花费只能逼近约 ${num(Math.round(steady))} DAU，低于目标 ${num(target)}。要把目标打到，日花费至少需要 ${money(holdCost)}（维持档）。`;
+  } else if (hit == null) {
+    summary.className = "callout warn";
+    summary.textContent = `理论上稳态可达 ${num(Math.round(steady))}，但 365 天内未摸到目标（极端尾部）。`;
   } else {
-    p1.append(sel("fixedSpend","fixedSpend", [
-      {value:"3000",label:"日预算 $3,000"},
-      {value:"4000",label:"日预算 $4,000"},
-      {value:"5000",label:"日预算 $5,000"},
-      {value:"6667",label:"日预算 $6,667 ($20万/30天)"},
-      {value:"8000",label:"日预算 $8,000"},
-    ]));
+    summary.className = "callout ok";
+    summary.textContent = `用 ${money(spend)}/天，约第 ${hit + 1} 天达到 ${num(target)} DAU，累计花费 ${money(costToHit)}；之后若要稳住该 DAU，日花费需约 ${money(holdCost)}。`;
   }
-  p2.append(
-    sel("ret2","ret2", Object.entries(RET).map(([k,v])=>({value:k,label:`期末留存 ${v.label}`}))),
-    sel("cac2Start","cac2Start", ["2.0","1.8","1.5","1.2","1.0","0.5"].map(c=>({value:c,label:`D31 CAC $${c}`}))),
-    sel("cac2End","cac2End", ["1.8","1.5","1.2","1.0","0.75","0.5"].map(c=>({value:c,label:`D60 CAC $${c}`}))),
-    sel("phase2Spend","phase2Spend", [
-      {value:"keep_spend", label:"后30天: 保持日预算（CAC降→多买安装）"},
-      {value:"keep_installs", label:"后30天: 保持日安装（CAC降→省钱）"},
-    ]),
+
+  document.getElementById("stats").innerHTML = [
+    ["日安装量", num(Math.round(installs)), ""],
+    ["稳态 DAU", num(Math.round(steady)), steady >= target ? "ok" : "warn"],
+    ["到目标天数", hit == null ? "到不了" : String(hit + 1) + " 天", hit == null ? "danger" : "ok"],
+    ["到目标累计成本", costToHit == null ? "—" : money(costToHit), "warn"],
+  ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("") +
+  [
+    ["目标维持日花费", money(holdCost), ""],
+    ["UDI（活跃天/安装）", num(udi, 2), ""],
+    ["D1 / D7 / D30", `${pct(r.d1)} / ${pct(r.d7)} / ${pct(r.d30)}`, ""],
+    ["相对维持档日花费", (spend / holdCost).toFixed(2) + "×", spend >= holdCost ? "ok" : "warn"],
+  ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+
+  const checkpoints = [6, 13, 29, 44, 59, 89, 119, 179];
+  document.getElementById("nodes").innerHTML = tableHTML(
+    ["节点", "DAU", "累计花费", "占目标"],
+    checkpoints.map((d) => {
+      const dau = series[d];
+      return [
+        "D" + (d + 1),
+        num(Math.round(dau)),
+        money(spend * (d + 1)),
+        pct(dau / target, 0),
+      ];
+    })
   );
 
-  const sim = simulate();
-  const udi1 = udiOf(sim.p1.d1, sim.p1.d7, sim.p1.d30);
-  const udi2 = udiOf(sim.p2.d1, sim.p2.d7, sim.p2.d30);
-  const holdEnd = (sim.dau[59] / udi2) * sim.cac2End;
-
-  document.getElementById("summary").textContent =
-    `D1–30：${RET[state.ret1].label} / CAC $${(+state.cac1).toFixed(2)}` +
-    (state.mode === "hit_target" ? `，按第30天达到 ${num(+state.targetD30)} DAU 反推日预算` : `，固定日预算 ${money(+state.fixedSpend)}`) +
-    `。D31–60：留存插值到 ${RET[state.ret2].label}，CAC 从 $${(+state.cac2Start).toFixed(2)} → $${(+state.cac2End).toFixed(2)}；` +
-    (state.phase2Spend === "keep_spend" ? "日预算与前30天相同。" : "日安装量与前30天相同。");
-
-  document.getElementById("stats1").innerHTML = [
-    ["Phase1 日预算", money(sim.phase1SpendPerDay), "warn"],
-    ["Phase1 日安装", num(Math.round(sim.phase1InstallsPerDay)), ""],
-    ["第30天 DAU", num(Math.round(sim.dau[29])), ""],
-    ["第60天 DAU", num(Math.round(sim.dau[59])), "ok"],
-  ].map(([l,v,c])=>`<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
-
-  document.getElementById("stats2").innerHTML = [
-    ["前30天成本", money(sim.cost30), ""],
-    ["60天总成本", money(sim.cost60), "warn"],
-    ["后30天成本", money(sim.cost60 - sim.cost30), ""],
-    ["D60后守住期末DAU", money(holdEnd)+"/d", ""],
-  ].map(([l,v,c])=>`<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
-
-  const weekRows = [];
-  for (let w=1; w<=8; w++) {
-    const end = Math.min(w*7-1, 59);
-    const start = (w-1)*7;
-    const weekCost = sim.spend.slice(start, end+1).reduce((a,b)=>a+b,0);
-    const installs = sim.cohorts.slice(start, end+1).reduce((a,b)=>a+b.installs,0);
-    const avgCac = weekCost / installs;
-    weekRows.push([
-      `W${w} (D${start+1}–${end+1})`,
-      num(Math.round(sim.dau[end])),
-      money(sim.spend[end]),
-      money(weekCost),
-      money(avgCac, 2),
-      money(sim.spend.slice(0,end+1).reduce((a,b)=>a+b,0)),
-    ]);
-  }
-  document.getElementById("weekTable").innerHTML = tableHTML(
-    ["周次","周末 DAU","当日花费","当周花费","当周有效CAC","累计花费"], weekRows, 1
-  );
-
-  document.getElementById("nodeTable").innerHTML = tableHTML(
-    ["节点","DAU","累计成本","备注"],
-    [
-      ["D7", num(Math.round(sim.dau[6])), money(sim.spend.slice(0,7).reduce((a,b)=>a+b,0)), "首周"],
-      ["D14", num(Math.round(sim.dau[13])), money(sim.spend.slice(0,14).reduce((a,b)=>a+b,0)), "第二周"],
-      ["D30", num(Math.round(sim.dau[29])), money(sim.cost30), `Phase1 结束 · 目标${state.mode==="hit_target"?num(+state.targetD30):"—"}`],
-      ["D45", num(Math.round(sim.dau[44])), money(sim.spend.slice(0,45).reduce((a,b)=>a+b,0)), "Phase2 中段"],
-      ["D60", num(Math.round(sim.dau[59])), money(sim.cost60), "计划期末"],
-    ],
-    1
-  );
-
-  document.getElementById("paramTable").innerHTML = tableHTML(
-    ["要素","Phase1","Phase2 起点","Phase2 终点"],
-    [
-      ["留存", `${RET[state.ret1].label} (UDI ${num(udi1,2)})`, RET[state.ret1].label, `${RET[state.ret2].label} (UDI ${num(udi2,2)})`],
-      ["D1 / D7 / D30", `${pct(sim.p1.d1)} / ${pct(sim.p1.d7)} / ${pct(sim.p1.d30)}`, "同左起插值", `${pct(sim.p2.d1)} / ${pct(sim.p2.d7)} / ${pct(sim.p2.d30)}`],
-      ["CAC", money(sim.cac1,2), money(sim.cac2Start,2), money(sim.cac2End,2)],
-      ["若守 10k DAU 日花费", money((10000/udi1)*sim.cac1)+"/d", "—", money((10000/udi2)*sim.cac2End)+"/d"],
-    ],
-    0
-  );
-
-  drawChart(sim);
+  drawChart(series, target, steady);
 }
 
 render();
