@@ -106,7 +106,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin: 12px 0;
   }
@@ -230,6 +230,7 @@
 
     <p class="foot">
       留存：GameAnalytics 2026 北美分位；P75/P95 为规划插值。UDI=Σr(d)（d0–180）。
+      WAU：近 7 日至少活跃 1 天的用户数近似（各日经典留存独立假设）。累积下载：截至当日的安装总量。
       广告：日收入 = 当日 DAU × ARPDAU。ARPDAU 情景参考北美 casual / hybrid 公开区间。
     </p>
   </div>
@@ -339,12 +340,27 @@ function settingsForDay(day) {
   return cur;
 }
 
+function cohortWeeklyActiveProb(age, d1, d7, d30) {
+  // P(active at least once in last 7 calendar days), independence approx on classic retention
+  let inactive = 1;
+  for (let k = 0; k < 7; k++) {
+    const a = age - k;
+    if (a < 0) continue;
+    const r = retention(a, d1, d7, d30);
+    inactive *= (1 - Math.min(Math.max(r, 0), 1));
+  }
+  return 1 - inactive;
+}
+
 function simulate(horizon) {
   const cohorts = [];
   const spend = [];
   const dau = [];
+  const wau = [];
+  const downloads = [];
   const adRev = [];
   const arpdau = AD[state.arpdau].arpdau;
+  let cumDownloads = 0;
   for (let day = 0; day < horizon; day++) {
     const s = settingsForDay(day);
     const ret = RET[s.ret];
@@ -353,14 +369,20 @@ function simulate(horizon) {
     const installs = daySpend / cac;
     cohorts.push({ day, installs, d1: ret.d1, d7: ret.d7, d30: ret.d30 });
     spend.push(daySpend);
+    cumDownloads += installs;
+    downloads.push(cumDownloads);
     let v = 0;
+    let w = 0;
     for (const c of cohorts) {
-      v += c.installs * retention(day - c.day, c.d1, c.d7, c.d30);
+      const age = day - c.day;
+      v += c.installs * retention(age, c.d1, c.d7, c.d30);
+      w += c.installs * cohortWeeklyActiveProb(age, c.d1, c.d7, c.d30);
     }
     dau.push(v);
+    wau.push(w);
     adRev.push(v * arpdau);
   }
-  return { cohorts, spend, dau, adRev };
+  return { cohorts, spend, dau, wau, downloads, adRev };
 }
 
 function fillSelect(el, options, value) {
@@ -584,6 +606,8 @@ function render(rebuildEditor = true) {
 
   document.getElementById("stats").innerHTML = [
     ["期末 DAU", num(Math.round(endDau)), endDau >= target ? "ok" : "warn"],
+    ["期末 WAU", num(Math.round(sim.wau[horizon-1])), ""],
+    ["累积下载", num(Math.round(sim.downloads[horizon-1])), ""],
     ["到目标天数", hit == null ? "未达到" : ("D"+(hit+1)), hit == null ? "danger" : "ok"],
     ["到目标获客成本", hit == null ? "—" : money(sim.spend.slice(0,hit+1).reduce((a,b)=>a+b,0)), "warn"],
     ["全期获客花费", money(totalCost), ""],
@@ -597,7 +621,7 @@ function render(rebuildEditor = true) {
   ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
 
   let rows = "<table><thead><tr>" +
-    ["节点","留存","CAC","单日花费","当日 DAU","累计获客","当日广告","累计广告"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
+    ["节点","留存","CAC","单日花费","当日 DAU","WAU","累积下载","累计获客","当日广告","累计广告"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
     "</tr></thead><tbody>";
   state.nodes.forEach((n, i) => {
     if (n.day >= horizon) return;
@@ -609,6 +633,8 @@ function render(rebuildEditor = true) {
       `<td>${money(+n.cac,2)}</td>` +
       `<td>${money(+n.spend)}</td>` +
       `<td class="r">${num(Math.round(sim.dau[n.day]))}</td>` +
+      `<td class="r">${num(Math.round(sim.wau[n.day]))}</td>` +
+      `<td class="r">${num(Math.round(sim.downloads[n.day]))}</td>` +
       `<td class="r">${money(sim.spend.slice(0,n.day+1).reduce((a,b)=>a+b,0))}</td>` +
       `<td class="r">${money(sim.adRev[n.day])}</td>` +
       `<td class="r">${money(adCum[n.day])}</td>` +
