@@ -4,17 +4,11 @@ Interactive UA planner: tune retention / CAC / spend mode and see Day-30 & Day-6
 
 ## Live site
 
-After GitHub Pages is enabled:
+https://enotsixlm.github.io/dau-60d-plan-tuner/
 
-`https://<your-github-username>.github.io/dau-60d-plan-tuner/`
+## Repo
 
-## Local
-
-Open `index.html` in a browser, or:
-
-```bash
-python3 -m http.server 8080
-```
+https://github.com/enotsixlm/dau-60d-plan-tuner
 
 ## Defaults
 
