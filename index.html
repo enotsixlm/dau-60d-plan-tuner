@@ -49,6 +49,12 @@
   .field label {
     display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px;
   }
+  .hint {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 8px;
+    line-height: 1.4;
+  }
   select, button {
     background: var(--panel2);
     color: var(--text);
@@ -156,15 +162,33 @@
     display: inline-block; margin-right: 6px;
   }
   .foot { color: var(--muted); font-size: 12px; margin-top: 24px; }
+  details.ret-help {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin: 0 0 14px;
+  }
+  details.ret-help summary {
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 560;
+  }
+  details.ret-help .body { margin-top: 10px; color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
   <div class="wrap">
     <h1>DAU 获客计算器 <span class="pill">按节点调参</span></h1>
     <p class="sub">
-      在不同关键节点分别设置留存 / CAC / 单日花费。每个节点的设置从该天起生效，直到下一个节点。
-      目标 DAU 用于判断何时摸到，以及是否够得着。
+      在不同关键节点分别设置留存 / CAC / 单日花费，并可选择广告 ARPDAU 估算收入。
+      节点设置从该天起生效，直到下一个节点。
     </p>
+
+    <details class="ret-help" open>
+      <summary>留存档位说明（点开/收起）</summary>
+      <div class="body" id="retHelp"></div>
+    </details>
 
     <div class="topbar">
       <div class="field">
@@ -175,6 +199,11 @@
         <label>模拟时长</label>
         <select id="horizon"></select>
       </div>
+      <div class="field" style="min-width:220px">
+        <label>广告 ARPDAU</label>
+        <select id="arpdau"></select>
+        <div class="hint" id="adHint"></div>
+      </div>
     </div>
 
     <h2>选择要编辑的节点</h2>
@@ -183,39 +212,66 @@
     <div class="editor" id="editor"></div>
     <div class="callout" id="summary"></div>
     <div class="grid" id="stats"></div>
+    <div class="grid" id="adStats"></div>
 
     <h2>节点结果表</h2>
     <div id="nodeTable"></div>
 
-    <h2>DAU 曲线</h2>
+    <h2>DAU / 累计花费 / 累计广告收入</h2>
     <div class="chart">
       <div class="legend">
         <span><span class="dot" style="background:#4c8bf5"></span>DAU</span>
         <span><span class="dot" style="background:#e6a23c"></span>目标 DAU</span>
         <span><span class="dot" style="background:#9b59b6"></span>节点切换</span>
+        <span><span class="dot" style="background:#3dbf7a"></span>累计广告收入（右轴）</span>
       </div>
       <canvas id="chart" width="1060" height="280"></canvas>
     </div>
 
     <p class="foot">
-      规则：节点设置从该日开始生效；安装 cohort 用「安装当日」的留存曲线老化。
-      留存锚点参考 GameAnalytics NA 分位；P75/P95 为规划插值。
+      留存：GameAnalytics 2026 北美分位；P75/P95 为规划插值。UDI=Σr(d)（d0–180）。
+      广告：日收入 = 当日 DAU × ARPDAU。ARPDAU 情景参考北美 casual / hybrid 公开区间。
     </p>
   </div>
 
 <script>
 const RET = {
-  p50: { label: "P50 弱", d1: 0.2328, d7: 0.0497, d30: 0.0118 },
-  p75: { label: "P75 改进", d1: 0.3, d7: 0.08, d30: 0.025 },
-  p90: { label: "P90 强", d1: 0.369, d7: 0.1258, d30: 0.0478 },
-  p95: { label: "P95 更好", d1: 0.42, d7: 0.18, d30: 0.08 },
-  p99: { label: "P99 顶尖", d1: 0.5089, d7: 0.2478, d30: 0.1326 },
+  p50: {
+    label: "P50 弱",
+    d1: 0.2328, d7: 0.0497, d30: 0.0118,
+    help: "北美中位水平。次日回来约 23%，第 7 天约 5%，第 30 天约 1.2%。漏斗明显，维持同等 DAU 需要更多持续买量。"
+  },
+  p75: {
+    label: "P75 改进",
+    d1: 0.3, d7: 0.08, d30: 0.025,
+    help: "产品开始有点粘性的中间档（规划插值）。比中位好一截，但仍偏“买量驱动”，适合早期验证期假设。"
+  },
+  p90: {
+    label: "P90 强",
+    d1: 0.369, d7: 0.1258, d30: 0.0478,
+    help: "北美 Top 10%。D1≈37%、D7≈13%、D30≈5%。常见“不错产品”规划默认档，单位经济明显好于中位。"
+  },
+  p95: {
+    label: "P95 更好",
+    d1: 0.42, d7: 0.18, d30: 0.08,
+    help: "强 live-ops / 习惯回路（规划插值）。长期活跃天显著抬升，同样买量能撑起更高稳态 DAU。"
+  },
+  p99: {
+    label: "P99 顶尖",
+    d1: 0.5089, d7: 0.2478, d30: 0.1326,
+    help: "极头部留存。D1≈51%、D7≈25%、D30≈13%。少见，只有内容飞轮或深度习惯产品才接近。"
+  },
 };
 
-const NODE_DAYS = [0, 7, 14, 30, 45, 60]; // 0-index days: D1,D8,D15,D31,D46,D61 labels as D1/D8... better use calendar day numbers as D1=day0
+const AD = {
+  "0":   { label: "关闭广告", arpdau: 0, help: "不计广告收入。" },
+  "0.03":{ label: "Ads 偏轻 $0.03", arpdau: 0.03, help: "约 2–3 次激励视频/日，偏轻变现。" },
+  "0.05":{ label: "Ads 基准 $0.05", arpdau: 0.05, help: "激励视频 + 插屏中位假设，适合做财务底稿。" },
+  "0.08":{ label: "Ads 偏重 $0.08", arpdau: 0.08, help: "更高展示密度，接近 hypercasual 上沿。" },
+  "0.15":{ label: "Hybrid $0.15", arpdau: 0.15, help: "广告 + IAP 混合变现下沿（ARPDAU 含 IAP）。" },
+  "0.25":{ label: "Hybrid 偏强 $0.25", arpdau: 0.25, help: "混合变现更强；需产品付费点成立。" },
+};
 
-// Use human labels: D1, D8, D15, D31, D46, D61 — actually user thinks D7, D14, D30.
-// Map: day index 0 = D1, day 6 = D7, day 13 = D14, day 29 = D30, day 44 = D45, day 59 = D60
 const NODES = [
   { day: 0, label: "D1 起点" },
   { day: 6, label: "D7" },
@@ -231,13 +287,14 @@ const SPEND_OPTS = ["1000","2000","3000","4000","5000","6667","8000","10000","15
 const state = {
   targetDau: "10000",
   horizon: "90",
+  arpdau: "0.05",
   activeNode: 0,
   nodes: NODES.map((n, i) => ({
     day: n.day,
     label: n.label,
-    ret: i === 0 ? "p90" : (i < 3 ? "p90" : "p95"),
-    cac: i === 0 ? "2.0" : (i < 3 ? "2.0" : "1.5"),
-    spend: i === 0 ? "5000" : "5000",
+    ret: i < 3 ? "p90" : "p95",
+    cac: i < 3 ? "2.0" : "1.5",
+    spend: "5000",
   })),
 };
 
@@ -267,6 +324,11 @@ function retention(age, d1, d7, d30) {
   const k = Math.log(d30 / d7) / Math.log(30 / 7);
   return Math.max(d30 * Math.pow(age / 30, k), 0);
 }
+function udiOf(d1, d7, d30) {
+  let s = 0;
+  for (let d = 0; d <= 180; d++) s += retention(d, d1, d7, d30);
+  return s;
+}
 
 function settingsForDay(day) {
   let cur = state.nodes[0];
@@ -281,21 +343,24 @@ function simulate(horizon) {
   const cohorts = [];
   const spend = [];
   const dau = [];
+  const adRev = [];
+  const arpdau = AD[state.arpdau].arpdau;
   for (let day = 0; day < horizon; day++) {
     const s = settingsForDay(day);
     const ret = RET[s.ret];
     const cac = +s.cac;
     const daySpend = +s.spend;
     const installs = daySpend / cac;
-    cohorts.push({ day, installs, d1: ret.d1, d7: ret.d7, d30: ret.d30, spend: daySpend, cac, retKey: s.ret });
+    cohorts.push({ day, installs, d1: ret.d1, d7: ret.d7, d30: ret.d30 });
     spend.push(daySpend);
     let v = 0;
     for (const c of cohorts) {
       v += c.installs * retention(day - c.day, c.d1, c.d7, c.d30);
     }
     dau.push(v);
+    adRev.push(v * arpdau);
   }
-  return { cohorts, spend, dau };
+  return { cohorts, spend, dau, adRev };
 }
 
 function fillSelect(el, options, value) {
@@ -307,6 +372,29 @@ function fillSelect(el, options, value) {
     if (o.value === value) opt.selected = true;
     el.appendChild(opt);
   }
+}
+
+function renderRetHelp() {
+  const rows = Object.entries(RET).map(([k, v]) => {
+    const udi = udiOf(v.d1, v.d7, v.d30);
+    return `<tr>
+      <td>${v.label}</td>
+      <td class="r">${pct(v.d1)}</td>
+      <td class="r">${pct(v.d7)}</td>
+      <td class="r">${pct(v.d30)}</td>
+      <td class="r">${num(udi, 2)}</td>
+      <td>${v.help}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("retHelp").innerHTML = `
+    <table>
+      <thead><tr>
+        <th>档位</th><th class="r">D1</th><th class="r">D7</th><th class="r">D30</th><th class="r">UDI</th><th>说明</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="hint" style="margin-top:8px">UDI（终身活跃天）越高，同样买量能维持的 DAU 越高，获客成本压力越小。</div>
+  `;
 }
 
 function renderTabs() {
@@ -324,12 +412,14 @@ function renderTabs() {
 function renderEditor() {
   const n = state.nodes[state.activeNode];
   const next = state.nodes[state.activeNode + 1];
-  const until = next ? next.label : ("D" + (+state.horizon));
+  const until = next ? next.label : ("D" + state.horizon);
   const ed = document.getElementById("editor");
-  ed.innerHTML = `<h3>编辑 ${n.label} 起生效（直到 ${until} 前）</h3><div class="editor-grid" id="eg"></div>`;
+  ed.innerHTML = `<h3>编辑 ${n.label} 起生效（直到 ${until} 前）</h3>
+    <div class="editor-grid" id="eg"></div>
+    <div class="hint" id="retHint"></div>`;
   const eg = ed.querySelector("#eg");
 
-  function mk(label, key, opts) {
+  function mk(label, key, opts, onChangeExtra) {
     const wrap = document.createElement("div");
     wrap.className = "field";
     wrap.innerHTML = `<label>${label}</label>`;
@@ -340,30 +430,41 @@ function renderEditor() {
       if (o.value === n[key]) opt.selected = true;
       sel.appendChild(opt);
     }
-    sel.onchange = () => { n[key] = sel.value; render(false); };
+    sel.onchange = () => {
+      n[key] = sel.value;
+      if (onChangeExtra) onChangeExtra();
+      render(false);
+    };
     wrap.appendChild(sel);
     eg.appendChild(wrap);
+    return sel;
   }
 
   mk("留存", "ret", Object.entries(RET).map(([k,v]) => ({
-    value: k, label: `${v.label} · D1 ${pct(v.d1,0)}`
-  })));
+    value: k, label: `${v.label} · D1 ${pct(v.d1,0)} / D7 ${pct(v.d7,0)} / D30 ${pct(v.d30,0)}`
+  })), () => {});
   mk("CAC", "cac", CAC_OPTS.map(c => ({ value: c, label: "$" + c })));
   mk("单日花费", "spend", SPEND_OPTS.map(s => ({
     value: s,
     label: s === "6667" ? "$6,667（约$20万/30天）" : money(+s)
   })));
+
+  const rv = RET[n.ret];
+  document.getElementById("retHint").textContent =
+    `${rv.label}：D1 ${pct(rv.d1)} / D7 ${pct(rv.d7)} / D30 ${pct(rv.d30)}，UDI ${num(udiOf(rv.d1,rv.d7,rv.d30),2)}。${rv.help}`;
 }
 
-function drawChart(dau, target, horizon) {
+function drawChart(dau, adCum, target, horizon) {
   const canvas = document.getElementById("chart");
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0,0,W,H);
-  const pad = { l: 54, r: 18, t: 16, b: 28 };
+  const pad = { l: 54, r: 58, t: 16, b: 28 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
   const maxY = Math.max(...dau, target, 1) * 1.08;
+  const maxAd = Math.max(...adCum, 1) * 1.08;
+
   ctx.strokeStyle = "#2a3140";
   for (let i=0;i<=4;i++){
     const y = pad.t + plotH*i/4;
@@ -371,8 +472,8 @@ function drawChart(dau, target, horizon) {
   }
   function xAt(i){ return pad.l + plotW * i / Math.max(horizon-1,1); }
   function yAt(v){ return pad.t + plotH * (1 - v/maxY); }
+  function yAd(v){ return pad.t + plotH * (1 - v/maxAd); }
 
-  // node markers
   ctx.setLineDash([4,4]);
   ctx.strokeStyle = "#9b59b6";
   for (const n of state.nodes) {
@@ -382,7 +483,6 @@ function drawChart(dau, target, horizon) {
     ctx.lineTo(xAt(n.day), pad.t + plotH);
     ctx.stroke();
   }
-  // target
   ctx.strokeStyle = "#e6a23c";
   ctx.beginPath();
   ctx.moveTo(pad.l, yAt(target));
@@ -390,8 +490,18 @@ function drawChart(dau, target, horizon) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = "#4c8bf5";
+  // ad cumulative
+  ctx.strokeStyle = "#3dbf7a";
   ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i=0;i<adCum.length;i++){
+    const x=xAt(i), y=yAd(adCum[i]);
+    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // dau
+  ctx.strokeStyle = "#4c8bf5";
   ctx.beginPath();
   for (let i=0;i<dau.length;i++){
     const x=xAt(i), y=yAt(dau[i]);
@@ -399,6 +509,7 @@ function drawChart(dau, target, horizon) {
   }
   ctx.stroke();
   ctx.lineWidth = 1;
+
   ctx.fillStyle = "#9aa3b2";
   ctx.font = "11px Inter, system-ui, sans-serif";
   state.nodes.forEach(n => {
@@ -406,9 +517,15 @@ function drawChart(dau, target, horizon) {
   });
   ctx.fillText(num(Math.round(maxY)), 4, pad.t+10);
   ctx.fillText("0", 20, pad.t+plotH);
+  ctx.textAlign = "right";
+  ctx.fillText(money(maxAd), W-4, pad.t+10);
+  ctx.fillText("$0", W-4, pad.t+plotH);
+  ctx.textAlign = "left";
 }
 
 function render(rebuildEditor = true) {
+  renderRetHelp();
+
   fillSelect(document.getElementById("targetDau"),
     ["5000","8000","10000","15000","20000","30000","50000"].map(d => ({value:d, label:num(+d)})),
     state.targetDau);
@@ -420,20 +537,25 @@ function render(rebuildEditor = true) {
       {value:"180", label:"180 天"},
     ],
     state.horizon);
+  fillSelect(document.getElementById("arpdau"),
+    Object.entries(AD).map(([k,v]) => ({ value: k, label: v.label })),
+    state.arpdau);
 
   document.getElementById("targetDau").onchange = (e) => { state.targetDau = e.target.value; render(false); };
   document.getElementById("horizon").onchange = (e) => { state.horizon = e.target.value; render(false); };
+  document.getElementById("arpdau").onchange = (e) => { state.arpdau = e.target.value; render(false); };
+  document.getElementById("adHint").textContent = AD[state.arpdau].help;
 
   renderTabs();
-  if (rebuildEditor) renderEditor();
-  else {
-    // keep editor DOM but values already bound via onchange; still refresh title ranges
-    renderEditor();
-  }
+  renderEditor();
 
   const horizon = +state.horizon;
   const target = +state.targetDau;
+  const arpdau = AD[state.arpdau].arpdau;
   const sim = simulate(horizon);
+  const adCum = [];
+  let acc = 0;
+  for (let i=0;i<sim.adRev.length;i++){ acc += sim.adRev[i]; adCum.push(acc); }
 
   let hit = null;
   for (let d=0; d<sim.dau.length; d++) {
@@ -441,32 +563,45 @@ function render(rebuildEditor = true) {
   }
   const endDau = sim.dau[horizon-1];
   const totalCost = sim.spend.reduce((a,b)=>a+b,0);
+  const totalAd = adCum[horizon-1] || 0;
+  const net = totalAd - totalCost;
 
   const summary = document.getElementById("summary");
+  const adPart = arpdau > 0
+    ? `广告累计收入 ${money(totalAd)}，广告−获客 = ${money(net)}。`
+    : "当前未计广告收入。";
   if (hit == null) {
     summary.className = "callout warn";
-    summary.textContent = `在 ${horizon} 天内未达到目标 ${num(target)} DAU。期末 DAU ≈ ${num(Math.round(endDau))}，累计花费 ${money(totalCost)}。可在后期节点提高日花费、降低 CAC，或提升留存。`;
+    summary.textContent = `在 ${horizon} 天内未达到目标 ${num(target)} DAU。期末 DAU ≈ ${num(Math.round(endDau))}，累计获客 ${money(totalCost)}。${adPart}`;
   } else {
     const costHit = sim.spend.slice(0, hit+1).reduce((a,b)=>a+b,0);
+    const adHit = adCum[hit];
     summary.className = "callout ok";
-    summary.textContent = `约在 D${hit+1} 达到目标 ${num(target)} DAU，累计花费 ${money(costHit)}。期末 D${horizon} DAU ≈ ${num(Math.round(endDau))}，全期累计 ${money(totalCost)}。`;
+    summary.textContent = `约在 D${hit+1} 达到目标 ${num(target)} DAU，获客累计 ${money(costHit)}` +
+      (arpdau > 0 ? `，同期广告收入 ${money(adHit)}` : "") +
+      `。期末 D${horizon} DAU ≈ ${num(Math.round(endDau))}。${adPart}`;
   }
 
   document.getElementById("stats").innerHTML = [
     ["期末 DAU", num(Math.round(endDau)), endDau >= target ? "ok" : "warn"],
     ["到目标天数", hit == null ? "未达到" : ("D"+(hit+1)), hit == null ? "danger" : "ok"],
-    ["到目标成本", hit == null ? "—" : money(sim.spend.slice(0,hit+1).reduce((a,b)=>a+b,0)), "warn"],
-    ["全期累计花费", money(totalCost), ""],
+    ["到目标获客成本", hit == null ? "—" : money(sim.spend.slice(0,hit+1).reduce((a,b)=>a+b,0)), "warn"],
+    ["全期获客花费", money(totalCost), ""],
   ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
 
-  let rows = "";
-  rows += "<table><thead><tr>" +
-    ["节点","留存","CAC","单日花费","当日 DAU","累计花费","段内日安装"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
+  document.getElementById("adStats").innerHTML = [
+    ["ARPDAU", arpdau ? money(arpdau, 2) : "关闭", ""],
+    ["期末日广告收入", money(endDau * arpdau), "ok"],
+    ["全期广告收入", money(totalAd), "ok"],
+    ["广告 − 获客", money(net), net >= 0 ? "ok" : "danger"],
+  ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+
+  let rows = "<table><thead><tr>" +
+    ["节点","留存","CAC","单日花费","当日 DAU","累计获客","当日广告","累计广告"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
     "</tr></thead><tbody>";
   state.nodes.forEach((n, i) => {
     if (n.day >= horizon) return;
     const ret = RET[n.ret];
-    const installs = (+n.spend) / (+n.cac);
     const active = i === state.activeNode ? " class=\"active-row\"" : "";
     rows += `<tr${active} style="cursor:pointer" data-i="${i}">` +
       `<td>${n.label}</td>` +
@@ -475,7 +610,8 @@ function render(rebuildEditor = true) {
       `<td>${money(+n.spend)}</td>` +
       `<td class="r">${num(Math.round(sim.dau[n.day]))}</td>` +
       `<td class="r">${money(sim.spend.slice(0,n.day+1).reduce((a,b)=>a+b,0))}</td>` +
-      `<td class="r">${num(Math.round(installs))}</td>` +
+      `<td class="r">${money(sim.adRev[n.day])}</td>` +
+      `<td class="r">${money(adCum[n.day])}</td>` +
       "</tr>";
   });
   rows += "</tbody></table>";
@@ -485,7 +621,7 @@ function render(rebuildEditor = true) {
     tr.onclick = () => { state.activeNode = +tr.dataset.i; render(); };
   });
 
-  drawChart(sim.dau, target, horizon);
+  drawChart(sim.dau, adCum, target, horizon);
 }
 
 render();
