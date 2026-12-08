@@ -211,11 +211,6 @@
         <label>模拟时长</label>
         <select id="horizon"></select>
       </div>
-      <div class="field" style="min-width:220px">
-        <label>广告 ARPDAU</label>
-        <select id="arpdau"></select>
-        <div class="hint" id="adHint"></div>
-      </div>
     </div>
 
     <h2>选择要编辑的节点</h2>
@@ -224,7 +219,6 @@
     <div class="editor" id="editor"></div>
     <div class="callout" id="summary"></div>
     <div class="grid" id="stats"></div>
-    <div class="grid" id="adStats"></div>
 
     <h2>节点结果表</h2>
     <div id="nodeTable"></div>
@@ -238,21 +232,49 @@
     </div>
     <div id="dailyTable" class="daily-wrap"></div>
 
-    <h2>DAU / 累计花费 / 累计广告收入</h2>
+    <h2>DAU / 累计花费 / 累计收入</h2>
     <div class="chart">
       <div class="legend">
         <span><span class="dot" style="background:#4c8bf5"></span>DAU</span>
         <span><span class="dot" style="background:#e6a23c"></span>目标 DAU</span>
         <span><span class="dot" style="background:#9b59b6"></span>节点切换</span>
-        <span><span class="dot" style="background:#3dbf7a"></span>累计广告收入（右轴）</span>
+        <span><span class="dot" style="background:#3dbf7a"></span>累计总收入（右轴）</span>
       </div>
       <canvas id="chart" width="1060" height="280"></canvas>
     </div>
 
+    <h2>变现与单用户价值</h2>
+    <p class="sub" style="margin-top:-6px">把收入拆成广告与 IAP，并换算每个安装大概能贡献多少价值（LTV），对比 CAC。</p>
+    <div class="topbar">
+      <div class="field" style="min-width:220px">
+        <label>广告 ARPDAU</label>
+        <select id="adArpdau"></select>
+        <div class="hint" id="adHint"></div>
+      </div>
+      <div class="field" style="min-width:220px">
+        <label>IAP ARPDAU</label>
+        <select id="iapArpdau"></select>
+        <div class="hint" id="iapHint"></div>
+      </div>
+    </div>
+    <div class="callout" id="ltvExplain"></div>
+    <div class="grid" id="ltvStats"></div>
+    <div id="monetizationTable"></div>
+    <details class="ret-help">
+      <summary>单用户价值怎么算</summary>
+      <div class="body">
+        <p><b>ARPDAU</b> = 平均每名日活用户当天贡献的收入。可拆成广告 ARPDAU + IAP ARPDAU。</p>
+        <p><b>UDI</b> = 一个安装在生命周期内的期望活跃天数（留存曲线积分）。</p>
+        <p><b>LTV（每安装）</b> ≈ (广告 ARPDAU + IAP ARPDAU) × UDI。这里按各日新增安装的留存档位加权平均。</p>
+        <p><b>LTV / CAC</b>：大于 1 才有机会在该假设下回本；北美付费买量常见需要 organic 或更高 ARPDAU/留存才能打平。</p>
+        <p>日广告收入 = 当日 DAU × 广告 ARPDAU；日 IAP 收入 = 当日 DAU × IAP ARPDAU。</p>
+      </div>
+    </details>
+
     <p class="foot">
       留存：GameAnalytics 2026 北美分位；P75/P95 为规划插值。UDI=Σr(d)（d0–180）。
       WAU：近 7 日至少活跃 1 天的用户数近似（各日经典留存独立假设）。累积下载：截至当日的安装总量。
-      广告：日收入 = 当日 DAU × ARPDAU。ARPDAU 情景参考北美 casual / hybrid 公开区间。
+      广告/IAP：日收入 = 当日 DAU × 对应 ARPDAU。情景参考北美 casual / hybrid 公开区间。
     </p>
   </div>
 
@@ -285,13 +307,20 @@ const RET = {
   },
 };
 
-const AD = {
-  "0":   { label: "关闭广告", arpdau: 0, help: "不计广告收入。" },
-  "0.03":{ label: "Ads 偏轻 $0.03", arpdau: 0.03, help: "约 2–3 次激励视频/日，偏轻变现。" },
-  "0.05":{ label: "Ads 基准 $0.05", arpdau: 0.05, help: "激励视频 + 插屏中位假设，适合做财务底稿。" },
-  "0.08":{ label: "Ads 偏重 $0.08", arpdau: 0.08, help: "更高展示密度，接近 hypercasual 上沿。" },
-  "0.15":{ label: "Hybrid $0.15", arpdau: 0.15, help: "广告 + IAP 混合变现下沿（ARPDAU 含 IAP）。" },
-  "0.25":{ label: "Hybrid 偏强 $0.25", arpdau: 0.25, help: "混合变现更强；需产品付费点成立。" },
+const ADS = {
+  "0":   { label: "广告关闭 $0", arpdau: 0, help: "不计广告收入。" },
+  "0.02":{ label: "广告偏轻 $0.02", arpdau: 0.02, help: "展示较少，或 eCPM/次数偏低。" },
+  "0.03":{ label: "广告轻度 $0.03", arpdau: 0.03, help: "约 2–3 次激励视频/日。" },
+  "0.05":{ label: "广告基准 $0.05", arpdau: 0.05, help: "激励视频 + 插屏中位，适合财务底稿。" },
+  "0.08":{ label: "广告偏重 $0.08", arpdau: 0.08, help: "更高展示密度，接近 hypercasual 上沿。" },
+};
+
+const IAP = {
+  "0":   { label: "IAP 关闭 $0", arpdau: 0, help: "不计内购收入。" },
+  "0.02":{ label: "IAP 轻 $0.02", arpdau: 0.02, help: "少量付费点/低转化。" },
+  "0.05":{ label: "IAP 中 $0.05", arpdau: 0.05, help: "有稳定付费，但仍偏广告主导。" },
+  "0.10":{ label: "IAP 强 $0.10", arpdau: 0.10, help: "付费开始贡献可观份额。" },
+  "0.20":{ label: "IAP 很强 $0.20", arpdau: 0.20, help: "接近 hybrid-casual 付费侧较强假设。" },
 };
 
 const NODES = [
@@ -311,7 +340,8 @@ const SPEND_OPTS = ["1000","2000","3000","4000","5000","6667","8000","10000","15
 const state = {
   targetDau: "10000",
   horizon: "120",
-  arpdau: "0.05",
+  adArpdau: "0.05",
+  iapArpdau: "0.02",
   dailyRange: "all",
   activeNode: 0,
   nodes: NODES.map((n, i) => ({
@@ -383,7 +413,9 @@ function simulate(horizon) {
   const wau = [];
   const downloads = [];
   const adRev = [];
-  const arpdau = AD[state.arpdau].arpdau;
+  const iapRev = [];
+  const adA = ADS[state.adArpdau].arpdau;
+  const iapA = IAP[state.iapArpdau].arpdau;
   let cumDownloads = 0;
   for (let day = 0; day < horizon; day++) {
     const s = settingsForDay(day);
@@ -391,7 +423,7 @@ function simulate(horizon) {
     const cac = +s.cac;
     const daySpend = +s.spend;
     const installs = daySpend / cac;
-    cohorts.push({ day, installs, d1: ret.d1, d7: ret.d7, d30: ret.d30 });
+    cohorts.push({ day, installs, d1: ret.d1, d7: ret.d7, d30: ret.d30, retKey: s.ret, cac });
     spend.push(daySpend);
     cumDownloads += installs;
     downloads.push(cumDownloads);
@@ -404,9 +436,10 @@ function simulate(horizon) {
     }
     dau.push(v);
     wau.push(w);
-    adRev.push(v * arpdau);
+    adRev.push(v * adA);
+    iapRev.push(v * iapA);
   }
-  return { cohorts, spend, dau, wau, downloads, adRev };
+  return { cohorts, spend, dau, wau, downloads, adRev, iapRev };
 }
 
 function fillSelect(el, options, value) {
@@ -583,25 +616,40 @@ function render(rebuildEditor = true) {
       {value:"180", label:"180 天"},
     ],
     state.horizon);
-  fillSelect(document.getElementById("arpdau"),
-    Object.entries(AD).map(([k,v]) => ({ value: k, label: v.label })),
-    state.arpdau);
+  fillSelect(document.getElementById("adArpdau"),
+    Object.entries(ADS).map(([k,v]) => ({ value: k, label: v.label })),
+    state.adArpdau);
+  fillSelect(document.getElementById("iapArpdau"),
+    Object.entries(IAP).map(([k,v]) => ({ value: k, label: v.label })),
+    state.iapArpdau);
 
   document.getElementById("targetDau").onchange = (e) => { state.targetDau = e.target.value; render(false); };
   document.getElementById("horizon").onchange = (e) => { state.horizon = e.target.value; render(false); };
-  document.getElementById("arpdau").onchange = (e) => { state.arpdau = e.target.value; render(false); };
-  document.getElementById("adHint").textContent = AD[state.arpdau].help;
+  document.getElementById("adArpdau").onchange = (e) => { state.adArpdau = e.target.value; render(false); };
+  document.getElementById("iapArpdau").onchange = (e) => { state.iapArpdau = e.target.value; render(false); };
+  document.getElementById("adHint").textContent = ADS[state.adArpdau].help;
+  document.getElementById("iapHint").textContent = IAP[state.iapArpdau].help;
 
   renderTabs();
   renderEditor();
 
   const horizon = +state.horizon;
   const target = +state.targetDau;
-  const arpdau = AD[state.arpdau].arpdau;
+  const adA = ADS[state.adArpdau].arpdau;
+  const iapA = IAP[state.iapArpdau].arpdau;
+  const blendedA = adA + iapA;
   const sim = simulate(horizon);
   const adCum = [];
-  let acc = 0;
-  for (let i=0;i<sim.adRev.length;i++){ acc += sim.adRev[i]; adCum.push(acc); }
+  const iapCum = [];
+  const revCum = [];
+  let accAd = 0, accIap = 0;
+  for (let i=0;i<sim.adRev.length;i++){
+    accAd += sim.adRev[i];
+    accIap += sim.iapRev[i];
+    adCum.push(accAd);
+    iapCum.push(accIap);
+    revCum.push(accAd + accIap);
+  }
 
   let hit = null;
   for (let d=0; d<sim.dau.length; d++) {
@@ -610,22 +658,35 @@ function render(rebuildEditor = true) {
   const endDau = sim.dau[horizon-1];
   const totalCost = sim.spend.reduce((a,b)=>a+b,0);
   const totalAd = adCum[horizon-1] || 0;
-  const net = totalAd - totalCost;
+  const totalIap = iapCum[horizon-1] || 0;
+  const totalRev = totalAd + totalIap;
+  const net = totalRev - totalCost;
+  const totalInstalls = sim.downloads[horizon-1] || 1;
+
+  // install-weighted UDI / CAC / LTV
+  let udiWeighted = 0;
+  for (const c of sim.cohorts) {
+    udiWeighted += c.installs * udiOf(c.d1, c.d7, c.d30);
+  }
+  const avgUdi = udiWeighted / totalInstalls;
+  const avgCac = totalCost / totalInstalls;
+  const ltv = blendedA * avgUdi;
+  const ltvCac = avgCac > 0 ? ltv / avgCac : 0;
 
   const summary = document.getElementById("summary");
-  const adPart = arpdau > 0
-    ? `广告累计收入 ${money(totalAd)}，广告−获客 = ${money(net)}。`
-    : "当前未计广告收入。";
+  const monPart = blendedA > 0
+    ? `总收入 ${money(totalRev)}（广告 ${money(totalAd)} + IAP ${money(totalIap)}），收入−获客 = ${money(net)}。`
+    : "当前未计广告/IAP 收入。";
   if (hit == null) {
     summary.className = "callout warn";
-    summary.textContent = `在 ${horizon} 天内未达到目标 ${num(target)} DAU。期末 DAU ≈ ${num(Math.round(endDau))}，累计获客 ${money(totalCost)}。${adPart}`;
+    summary.textContent = `在 ${horizon} 天内未达到目标 ${num(target)} DAU。期末 DAU ≈ ${num(Math.round(endDau))}，累计获客 ${money(totalCost)}。${monPart}`;
   } else {
     const costHit = sim.spend.slice(0, hit+1).reduce((a,b)=>a+b,0);
-    const adHit = adCum[hit];
+    const revHit = revCum[hit];
     summary.className = "callout ok";
     summary.textContent = `约在 D${hit+1} 达到目标 ${num(target)} DAU，获客累计 ${money(costHit)}` +
-      (arpdau > 0 ? `，同期广告收入 ${money(adHit)}` : "") +
-      `。期末 D${horizon} DAU ≈ ${num(Math.round(endDau))}。${adPart}`;
+      (blendedA > 0 ? `，同期收入 ${money(revHit)}` : "") +
+      `。期末 D${horizon} DAU ≈ ${num(Math.round(endDau))}。${monPart}`;
   }
 
   document.getElementById("stats").innerHTML = [
@@ -637,15 +698,35 @@ function render(rebuildEditor = true) {
     ["全期获客花费", money(totalCost), ""],
   ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
 
-  document.getElementById("adStats").innerHTML = [
-    ["ARPDAU", arpdau ? money(arpdau, 2) : "关闭", ""],
-    ["期末日广告收入", money(endDau * arpdau), "ok"],
-    ["全期广告收入", money(totalAd), "ok"],
-    ["广告 − 获客", money(net), net >= 0 ? "ok" : "danger"],
+  document.getElementById("ltvExplain").textContent =
+    `综合 ARPDAU = 广告 ${money(adA,2)} + IAP ${money(iapA,2)} = ${money(blendedA,2)} / DAU。` +
+    `按安装加权平均 UDI ≈ ${num(avgUdi,2)} 天，因此单安装 LTV ≈ ${money(ltv,2)}；平均 CAC ≈ ${money(avgCac,2)}，LTV/CAC ≈ ${ltvCac.toFixed(2)}x。`;
+
+  document.getElementById("ltvStats").innerHTML = [
+    ["广告 ARPDAU", money(adA, 2), ""],
+    ["IAP ARPDAU", money(iapA, 2), ""],
+    ["综合 ARPDAU", money(blendedA, 2), "ok"],
+    ["平均 UDI", num(avgUdi, 2) + " 天", ""],
+    ["单安装 LTV", money(ltv, 2), "ok"],
+    ["平均 CAC", money(avgCac, 2), "warn"],
+    ["LTV / CAC", ltvCac.toFixed(2) + "x", ltvCac >= 1 ? "ok" : "danger"],
+    ["收入 − 获客", money(net), net >= 0 ? "ok" : "danger"],
   ].map(([l,v,c]) => `<div class="stat ${c}"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
 
+  document.getElementById("monetizationTable").innerHTML = "<table><thead><tr>" +
+    ["指标","广告","IAP","合计"].map((x,i)=>`<th class="${i?"r":""}">${x}</th>`).join("") +
+    "</tr></thead><tbody>" +
+    [
+      ["ARPDAU / DAU", money(adA,2), money(iapA,2), money(blendedA,2)],
+      ["期末日收入", money(endDau*adA), money(endDau*iapA), money(endDau*blendedA)],
+      ["全期累计收入", money(totalAd), money(totalIap), money(totalRev)],
+      ["占综合收入", blendedA? pct(adA/blendedA,0):"—", blendedA? pct(iapA/blendedA,0):"—", "100%"],
+      ["每安装贡献(≈ARPDAU×UDI)", money(adA*avgUdi,2), money(iapA*avgUdi,2), money(ltv,2)],
+    ].map(r => "<tr>" + r.map((c,i)=>`<td class="${i?"r":""}">${c}</td>`).join("") + "</tr>").join("") +
+    "</tbody></table>";
+
   let rows = "<table><thead><tr>" +
-    ["节点","留存","CAC","单日花费","当日 DAU","WAU","累积下载","累计获客","当日广告","累计广告"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
+    ["节点","留存","CAC","单日花费","当日 DAU","WAU","累积下载","累计获客","当日广告","当日IAP","累计收入"].map((x,i)=>`<th class="${i>=4?"r":""}">${x}</th>`).join("") +
     "</tr></thead><tbody>";
   state.nodes.forEach((n, i) => {
     if (n.day >= horizon) return;
@@ -661,7 +742,8 @@ function render(rebuildEditor = true) {
       `<td class="r">${num(Math.round(sim.downloads[n.day]))}</td>` +
       `<td class="r">${money(sim.spend.slice(0,n.day+1).reduce((a,b)=>a+b,0))}</td>` +
       `<td class="r">${money(sim.adRev[n.day])}</td>` +
-      `<td class="r">${money(adCum[n.day])}</td>` +
+      `<td class="r">${money(sim.iapRev[n.day])}</td>` +
+      `<td class="r">${money(revCum[n.day])}</td>` +
       "</tr>";
   });
   rows += "</tbody></table>";
@@ -695,7 +777,7 @@ function render(rebuildEditor = true) {
   else if (state.dailyRange === "91-120") { start = 90; end = Math.min(119, horizon - 1); }
 
   let drows = "<table><thead><tr>" +
-    ["日期","留存档","CAC","日花费","日安装","DAU","WAU","累积下载","累计获客","日广告","累计广告"].map((x,i)=>`<th class="${i>=3?"r":""}">${x}</th>`).join("") +
+    ["日期","留存档","CAC","日花费","日安装","DAU","WAU","累积下载","累计获客","日广告","日IAP","累计收入"].map((x,i)=>`<th class="${i>=3?"r":""}">${x}</th>`).join("") +
     "</tr></thead><tbody>";
   for (let d = start; d <= end; d++) {
     if (state.dailyRange === "nodes" && !nodeDaySet.has(d)) continue;
@@ -715,13 +797,14 @@ function render(rebuildEditor = true) {
       `<td class="r">${num(Math.round(sim.downloads[d]))}</td>` +
       `<td class="r">${money(sim.spend.slice(0, d + 1).reduce((a,b)=>a+b, 0))}</td>` +
       `<td class="r">${money(sim.adRev[d])}</td>` +
-      `<td class="r">${money(adCum[d])}</td>` +
+      `<td class="r">${money(sim.iapRev[d])}</td>` +
+      `<td class="r">${money(revCum[d])}</td>` +
       "</tr>";
   }
   drows += "</tbody></table>";
   document.getElementById("dailyTable").innerHTML = drows;
 
-  drawChart(sim.dau, adCum, target, horizon);
+  drawChart(sim.dau, revCum, target, horizon);
 }
 
 render();
