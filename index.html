@@ -260,14 +260,17 @@
     <div class="callout" id="ltvExplain"></div>
     <div class="grid" id="ltvStats"></div>
     <div id="monetizationTable"></div>
-    <details class="ret-help">
-      <summary>单用户价值怎么算</summary>
+    <details class="ret-help" open>
+      <summary>单用户价值怎么算 · IAP 档位游戏举例</summary>
       <div class="body">
         <p><b>ARPDAU</b> = 平均每名日活用户当天贡献的收入。可拆成广告 ARPDAU + IAP ARPDAU。</p>
         <p><b>UDI</b> = 一个安装在生命周期内的期望活跃天数（留存曲线积分）。</p>
         <p><b>LTV（每安装）</b> ≈ (广告 ARPDAU + IAP ARPDAU) × UDI。这里按各日新增安装的留存档位加权平均。</p>
         <p><b>LTV / CAC</b>：大于 1 才有机会在该假设下回本；北美付费买量常见需要 organic 或更高 ARPDAU/留存才能打平。</p>
         <p>日广告收入 = 当日 DAU × 广告 ARPDAU；日 IAP 收入 = 当日 DAU × IAP ARPDAU。</p>
+        <p style="margin-top:12px"><b>IAP ARPDAU 档位 ≈ 哪类游戏（规划类比，不是该作真实审计值）</b></p>
+        <div id="iapExamples"></div>
+        <p class="hint">行业公开区间多为「广告+IAP 综合 ARPDAU」：超休闲约 $0.03–$0.08，hybrid-casual 约 $0.15–$0.50。上表把 IAP 单独拆开，方便和广告叠加。</p>
       </div>
     </details>
 
@@ -316,11 +319,36 @@ const ADS = {
 };
 
 const IAP = {
-  "0":   { label: "IAP 关闭 $0", arpdau: 0, help: "不计内购收入。" },
-  "0.02":{ label: "IAP 轻 $0.02", arpdau: 0.02, help: "少量付费点/低转化。" },
-  "0.05":{ label: "IAP 中 $0.05", arpdau: 0.05, help: "有稳定付费，但仍偏广告主导。" },
-  "0.10":{ label: "IAP 强 $0.10", arpdau: 0.10, help: "付费开始贡献可观份额。" },
-  "0.20":{ label: "IAP 很强 $0.20", arpdau: 0.20, help: "接近 hybrid-casual 付费侧较强假设。" },
+  "0": {
+    label: "IAP 关闭 $0",
+    arpdau: 0,
+    help: "纯广告或无内购。类似早期超休闲：Helix Jump / Stack Ball 一类，主要靠激励视频与插屏。",
+    examples: "Helix Jump、Stack Ball、部分超休闲跑酷"
+  },
+  "0.02": {
+    label: "IAP 轻 $0.02",
+    arpdau: 0.02,
+    help: "有商店但转化很低：去广告、少量皮肤/提示。广告仍是主收入。",
+    examples: "Subway Surfers（轻皮肤）、简单三消去广告包、轻度跑酷皮肤店"
+  },
+  "0.05": {
+    label: "IAP 中 $0.05",
+    arpdau: 0.05,
+    help: "有赛季通行证/体力/小额礼包，付费稳定但仍常低于广告。接近轻度 casual 混合变现。",
+    examples: "Homescapes / Gardenscapes 类三消装修、部分 Merge 休闲、轻度模拟经营"
+  },
+  "0.10": {
+    label: "IAP 强 $0.10",
+    arpdau: 0.10,
+    help: "LiveOps 礼包、通行证、活动货币较成熟；在 hybrid-casual 里 IAP 常占收入四成以上。",
+    examples: "Monopoly GO 类活动礼包、Royal Match 类通行证+礼包、部分派对/社交休闲"
+  },
+  "0.20": {
+    label: "IAP 很强 $0.20",
+    arpdau: 0.20,
+    help: "付费驱动明显：成长线、抽卡/养成、月卡。更接近中度游戏的付费强度（规划假设，非单作审计数据）。",
+    examples: "AFK / 放置养成、轻度抽卡 RPG、部分 SLG/卡牌的日活付费强度"
+  },
 };
 
 const NODES = [
@@ -620,7 +648,10 @@ function render(rebuildEditor = true) {
     Object.entries(ADS).map(([k,v]) => ({ value: k, label: v.label })),
     state.adArpdau);
   fillSelect(document.getElementById("iapArpdau"),
-    Object.entries(IAP).map(([k,v]) => ({ value: k, label: v.label })),
+    Object.entries(IAP).map(([k,v]) => ({
+      value: k,
+      label: v.label + " · " + v.examples.split("、")[0]
+    })),
     state.iapArpdau);
 
   document.getElementById("targetDau").onchange = (e) => { state.targetDau = e.target.value; render(false); };
@@ -628,7 +659,8 @@ function render(rebuildEditor = true) {
   document.getElementById("adArpdau").onchange = (e) => { state.adArpdau = e.target.value; render(false); };
   document.getElementById("iapArpdau").onchange = (e) => { state.iapArpdau = e.target.value; render(false); };
   document.getElementById("adHint").textContent = ADS[state.adArpdau].help;
-  document.getElementById("iapHint").textContent = IAP[state.iapArpdau].help;
+  const iapSel = IAP[state.iapArpdau];
+  document.getElementById("iapHint").innerHTML = iapSel.help + "<br><b>举例：</b>" + iapSel.examples;
 
   renderTabs();
   renderEditor();
@@ -700,7 +732,17 @@ function render(rebuildEditor = true) {
 
   document.getElementById("ltvExplain").textContent =
     `综合 ARPDAU = 广告 ${money(adA,2)} + IAP ${money(iapA,2)} = ${money(blendedA,2)} / DAU。` +
-    `按安装加权平均 UDI ≈ ${num(avgUdi,2)} 天，因此单安装 LTV ≈ ${money(ltv,2)}；平均 CAC ≈ ${money(avgCac,2)}，LTV/CAC ≈ ${ltvCac.toFixed(2)}x。`;
+    `按安装加权平均 UDI ≈ ${num(avgUdi,2)} 天，因此单安装 LTV ≈ ${money(ltv,2)}；平均 CAC ≈ ${money(avgCac,2)}，LTV/CAC ≈ ${ltvCac.toFixed(2)}x。` +
+    `当前 IAP 档举例：${IAP[state.iapArpdau].examples}。`;
+
+  document.getElementById("iapExamples").innerHTML = "<table><thead><tr>" +
+    ["IAP ARPDAU","典型产品形态","举例（类比）"].map((x,i)=>`<th>${x}</th>`).join("") +
+    "</tr></thead><tbody>" +
+    Object.values(IAP).map(v => {
+      const active = v.arpdau === iapA ? " class=\"active-row\"" : "";
+      return `<tr${active}><td>${money(v.arpdau,2)}</td><td>${v.help}</td><td>${v.examples}</td></tr>`;
+    }).join("") +
+    "</tbody></table>";
 
   document.getElementById("ltvStats").innerHTML = [
     ["广告 ARPDAU", money(adA, 2), ""],
